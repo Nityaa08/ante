@@ -245,8 +245,24 @@ impl<'local, 'inner> TypeChecker<'local, 'inner> {
 
     /// Check the type `actual` inferred for the expression `id` against `expected`
     fn check_inferred(&mut self, actual: &Type, expected: &Type, id: ExprId, kind: TypeErrorKind) {
-        if !self.try_function_row_coercion(actual, expected, id, kind.clone()) {
-            self.unify(actual, expected, kind, id);
+        self.check_inferred_at(actual, expected, id, id, kind);
+    }
+
+    fn check_inferred_at(
+        &mut self, actual: &Type, expected: &Type, id: ExprId, error_location: ExprId, kind: TypeErrorKind,
+    ) {
+        if !self.try_function_row_coercion(actual, expected, id, error_location, kind.clone()) {
+            self.unify(actual, expected, kind, error_location);
+        }
+    }
+
+    fn block_result_expr(&self, id: ExprId) -> ExprId {
+        match self.resolved_expr(id).as_ref() {
+            Expr::Sequence(items) => match items.last() {
+                Some(item) => self.block_result_expr(item.expr),
+                None => id,
+            },
+            _ => id,
         }
     }
 
@@ -1113,16 +1129,18 @@ impl<'local, 'inner> TypeChecker<'local, 'inner> {
             | cst::LambdaKind::Function
             | cst::LambdaKind::Handle => TypeErrorKind::FunctionBody,
         };
+        let result_expr = self.block_result_expr(lambda.body);
         if lambda.kind == cst::LambdaKind::Handle {
             // The body and each branch of a handle are branches of its result, so one that diverges
             // shouldn't decide the type of the others
             let hint = self.branch_hint(&return_type);
             let body_type = self.infer_expr(lambda.body, &hint);
             if !self.diverges(&body_type) {
-                self.check_inferred(&body_type, &return_type, lambda.body, kind);
+                self.check_inferred_at(&body_type, &return_type, lambda.body, result_expr, kind);
             }
         } else {
-            self.check_expr(lambda.body, &return_type, kind);
+            let body_type = self.infer_expr(lambda.body, &return_type);
+            self.check_inferred_at(&body_type, &return_type, lambda.body, result_expr, kind);
         }
 
         self.current_function = old_function;
