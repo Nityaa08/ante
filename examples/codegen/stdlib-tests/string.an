@@ -1,5 +1,5 @@
 import Std.C
-import Std.String.module, impl, string_of, join
+import Std.String.module, impl, string_of, join, hex, octal, binary, to_base
 import Std.Stream.intersperse
 import Std.Math.f64_nan, f64_infinity, f64_neg_infinity
 
@@ -31,6 +31,7 @@ main () =
     assert <| (intersperse abc_stream ", " |> join) == "a, b, c"
     test_predicates ()
     test_parse ()
+    test_base_formatting ()
 
     // C strings:
     assert <| String.from_c_string (C.from_string "round trip") == "round trip"
@@ -176,6 +177,36 @@ test_parse () =
     assert <| (try do try_cast "42" : U64) is Some 42
     assert <| (try do try_cast "18446744073709551616" : U64) is None
     assert <| (try do try_cast "12345" : Usz) is Some 12345
+
+test_base_formatting () =
+    assert_eq (hex 0) "0"
+    assert_eq (hex 255) "ff"
+    assert_eq (hex 0xdeadbeef) "deadbeef"
+    assert_eq (hex 18446744073709551615) "ffffffffffffffff"
+    assert_eq (octal 0) "0"
+    assert_eq (octal 8) "10"
+    assert_eq (octal 511) "777"
+    assert_eq (binary 0) "0"
+    assert_eq (binary 1) "1"
+    assert_eq (binary 10) "1010"
+    assert_eq (binary 18446744073709551615) "1111111111111111111111111111111111111111111111111111111111111111"
+
+    assert_eq (to_base 255 16) "ff"
+    assert_eq (to_base 35 36) "z"
+    assert_eq (to_base 36 36) "10"
+    assert_eq (to_base 1295 36) "zz"
+    assert_eq (to_base 12345 10) "12345"
+    assert_eq (to_base 7 2) "111"
+    assert_eq (to_base 0 7) "0"
+    assert_eq (to_base 18446744073709551615 10) "18446744073709551615"
+    assert <| (try do to_base 10 1) is None
+    assert <| (try do to_base 10 0) is None
+    assert <| (try do to_base 10 37) is None
+
+    assert_eq (hex 16) "10"
+    assert_eq (to_base 16 2) "10000"
+    assert <| (try do to_base 10 18446744073709551615) is None
+    assert <| (try do to_base 4294967295 10 |> parse_u32) is Some 4294967295
 
 // args: --delete-binary --no-color
 // expected stdout:
