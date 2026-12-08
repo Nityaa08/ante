@@ -1330,7 +1330,7 @@ impl<'local, 'inner> TypeChecker<'local, 'inner> {
                 &once
             },
         };
-        let result = if widen_row && self.try_function_row_coercion(actual, expected, expr, kind.clone()) {
+        let result = if widen_row && self.try_function_row_coercion(actual, expected, expr, expr, kind.clone()) {
             CoercionOutcome::FunctionEffects
         } else {
             self.try_coercion(actual, expected, expr, call_expr)
@@ -1400,7 +1400,10 @@ impl<'local, 'inner> TypeChecker<'local, 'inner> {
     /// Coerce a function value to a wider effect row, recording it for the Mir builder to wrap in a
     /// closure of the expected type. That closure captures the value, so the expected environment
     /// is bound to `actual` itself. Returns false if no coercion applies and the caller should unify.
-    fn try_function_row_coercion(&mut self, actual: &Type, expected: &Type, expr: ExprId, kind: TypeErrorKind) -> bool {
+    /// Any type error is reported at `error_location`, while the coercion itself is recorded on `expr`.
+    fn try_function_row_coercion(
+        &mut self, actual: &Type, expected: &Type, expr: ExprId, error_location: ExprId, kind: TypeErrorKind,
+    ) -> bool {
         let Some((actual_fn, expected_fn)) = self.function_row_candidates(actual, expected) else { return false };
 
         // A re-check of a coerced expression must keep its coerced environment
@@ -1414,7 +1417,7 @@ impl<'local, 'inner> TypeChecker<'local, 'inner> {
         // Without an environment to infer (e.g. a bare `fn` annotation) we can't introduce a
         // closure, so the rows need to match slot for slot. See [row::RowRelation::Same].
         if !already_coerced && !matches!(self.follow_type(&expected_fn.environment), Type::Variable(_)) {
-            if !self.unify(actual, expected, kind, expr) {
+            if !self.unify(actual, expected, kind, error_location) {
                 return true;
             }
             // `unify` already found the actual row within the expected one. If the reverse holds as
@@ -1433,7 +1436,7 @@ impl<'local, 'inner> TypeChecker<'local, 'inner> {
                 self.current_extended_context_mut().insert_function_coercion(expr, expected.clone());
             } else {
                 let (actual, expected) = self.type_pair_to_error_strings(actual, expected);
-                let location = expr.locate(self);
+                let location = error_location.locate(self);
                 let function_environments_differ = false;
                 self.compiler.accumulate(Diagnostic::TypeError {
                     actual,
@@ -1453,7 +1456,7 @@ impl<'local, 'inner> TypeChecker<'local, 'inner> {
             return_type: actual_fn.return_type.clone(),
             effects: actual_fn.effects.clone(),
         }));
-        self.unify(&adapted, expected, kind, expr);
+        self.unify(&adapted, expected, kind, error_location);
         self.current_extended_context_mut().insert_function_coercion(expr, expected.clone());
         true
     }
