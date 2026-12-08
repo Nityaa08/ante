@@ -1,0 +1,118 @@
+add3 (a: I32) (b: I32) (c: I32): I32 = a + b + c
+
+one (x: I32): I32 = x
+
+first (x: t) (_y: t) {Copy t}: t = x
+
+mid (x: I32) {y: I32} (z: I32): I32 = x + z
+
+only_implicit {x: I32}: I32 = x
+
+trait Foo a =
+    foo: fn a I32 -> I32
+
+impl foo_i32: Foo I32 with
+    foo a b = a + b
+
+type Pair = x: I32, y: I32
+
+effect Count =
+    count: fn Unit -> Unit
+
+too_few (): I32 = add3 1 2
+
+too_many (): I32 = add3 1 2 3 4
+
+one_extra (): I32 = one 1 2
+
+implicit_not_counted (): I32 = first 1
+
+implicit_in_the_middle (): I32 = mid 1
+
+only_implicit_parameters (): I32 = only_implicit 1 2
+
+trait_method_with_explicit_impl (): I32 = Foo.foo 1i32 2 3 {foo_i32}
+
+constructor (): Pair = Pair 1
+
+effect_operation (): Unit can Count = count () ()
+
+pipeline (): I32 = 1 |> add3 2
+
+closure_too_few (): I32 =
+    f = fn (x: I32) (y: I32) -> x + y
+    f 1
+
+wrong_type_same_count (): I32 = add3 1 2 "three"
+
+correct_calls (): I32 =
+    _ = add3 1 2 3
+    first 1 2
+
+main () = ()
+
+// args: --check --no-color
+// expected exit status: 1
+// expected stderr:
+// examples/typechecking/argument_count_errors.an:22:19
+//    | // error: This function takes 3 arguments but 2 were given. It has type fn I32 I32 I32 -> I32 is pure
+// 22 | too_few (): I32 = add3 1 2
+//    |                   ^^^^
+// 
+// examples/typechecking/argument_count_errors.an:24:20
+//    | // error: This function takes 3 arguments but 4 were given. It has type fn I32 I32 I32 -> I32 is pure
+// 24 | too_many (): I32 = add3 1 2 3 4
+//    |                    ^^^^
+// 
+// examples/typechecking/argument_count_errors.an:26:21
+//    | // error: This function takes 1 argument but 2 were given. It has type fn I32 -> I32 is pure
+// 26 | one_extra (): I32 = one 1 2
+//    |                     ^^^
+// 
+// examples/typechecking/argument_count_errors.an:28:32
+//    | // error: This function takes 2 arguments but 1 was given. It has type fn _ _ {Copy _} -> _ is pure
+// 28 | implicit_not_counted (): I32 = first 1
+//    |                                ^^^^^
+// 
+// examples/typechecking/argument_count_errors.an:30:34
+//    | // error: This function takes 2 arguments but 1 was given. It has type fn I32 {I32} I32 -> I32 is pure
+// 30 | implicit_in_the_middle (): I32 = mid 1
+//    |                                  ^^^
+// 
+// examples/typechecking/argument_count_errors.an:32:36
+//    | // error: This is called as if it were a fn _ _ => _ can _ but it has type fn {I32} -> I32 is pure
+// 32 | only_implicit_parameters (): I32 = only_implicit 1 2
+//    |                                    ^^^^^^^^^^^^^
+// 
+// examples/typechecking/argument_count_errors.an:34:43
+//    | // error: This function takes 2 arguments but 3 were given. It has type fn I32 I32 -> I32 is pure
+// 34 | trait_method_with_explicit_impl (): I32 = Foo.foo 1i32 2 3 {foo_i32}
+//    |                                           ^^^^^^^
+// 
+// examples/typechecking/argument_count_errors.an:36:24
+//    | // error: This function takes 2 arguments but 1 was given. It has type fn I32 I32 -> Pair is pure
+// 36 | constructor (): Pair = Pair 1
+//    |                        ^^^^
+// 
+// examples/typechecking/argument_count_errors.an:38:39
+//    | // error: This function takes 1 argument but 2 were given. It has type fn Unit -> Unit can Count
+// 38 | effect_operation (): Unit can Count = count () ()
+//    |                                       ^^^^^
+// 
+// examples/typechecking/argument_count_errors.an:40:25
+//    | // error: This function takes 3 arguments but 2 were given. It has type fn I32 I32 I32 -> I32 is pure
+// 40 | pipeline (): I32 = 1 |> add3 2
+//    |                         ^^^^
+// 
+// examples/typechecking/argument_count_errors.an:44:5
+// 43 |     f = fn (x: I32) (y: I32) -> x + y
+//    |     // error: This function takes 2 arguments but 1 was given. It has type fn I32 I32 -> I32 can _
+// 44 |     f 1
+//    |     ^
+// 
+// examples/typechecking/argument_count_errors.an:46:42
+//    | // error: Argument 3 has type String but I32 was expected
+// 46 | wrong_type_same_count (): I32 = add3 1 2 "three"
+//    |                                          ^^^^^^^
+// 
+// Found 12 errors and 0 warnings

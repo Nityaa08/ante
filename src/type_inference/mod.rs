@@ -999,6 +999,7 @@ impl<'local, 'inner> TypeChecker<'local, 'inner> {
 
     /// Report that `actual` was found where `expected` was expected
     fn report_type_error(&self, actual: &Type, expected: &Type, kind: TypeErrorKind, locator: impl Locateable) {
+        let kind = self.refine_callee_error_kind(actual, expected, kind);
         let function_environments_differ = self.only_function_environments_differ(actual, expected);
         let (actual, expected) = self.type_pair_to_error_strings(actual, expected);
         let location = locator.locate(self);
@@ -1009,6 +1010,24 @@ impl<'local, 'inner> TypeChecker<'local, 'inner> {
             function_environments_differ,
             location,
         });
+    }
+
+    /// Refines a [TypeErrorKind::Callee] error into [TypeErrorKind::ArgumentCount] when the callee
+    /// takes a different number of explicit (non-implicit) arguments than the call gives.
+    /// A callee with only implicit parameters keeps the general message, since it is called with `()`.
+    fn refine_callee_error_kind(&self, actual: &Type, expected: &Type, kind: TypeErrorKind) -> TypeErrorKind {
+        let (TypeErrorKind::Callee, Type::Function(actual), Type::Function(expected)) =
+            (kind, self.follow_type(actual), self.follow_type(expected))
+        else {
+            return kind;
+        };
+        let explicit = |function: &FunctionType| function.parameters.iter().filter(|p| !p.is_implicit).count();
+        let (parameters, arguments) = (explicit(actual), explicit(expected));
+        if parameters == arguments || parameters == 0 {
+            kind
+        } else {
+            TypeErrorKind::ArgumentCount { parameters, arguments }
+        }
     }
 
     /// Unifies `effects_var` with the ambient effect row, then re-canonicalizes it as the new ambient row.

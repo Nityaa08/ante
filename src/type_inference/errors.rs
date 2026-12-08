@@ -42,6 +42,8 @@ pub enum TypeErrorKind {
     Pattern,
     /// A called expression's type (actual) does not match the function type it is called as (expected)
     Callee,
+    /// A function (actual) is called with a different number of explicit arguments than it takes
+    ArgumentCount { parameters: usize, arguments: usize },
     /// A function body's type (actual) does not match the function's return type (expected)
     FunctionBody,
     /// An if/while condition (actual) is not a Bool (expected)
@@ -117,6 +119,13 @@ impl TypeErrorKind {
             },
             TypeErrorKind::Callee => {
                 format!("This is called as if it were a {expected} but it has type {actual}")
+            },
+            TypeErrorKind::ArgumentCount { parameters, arguments } => {
+                let s = if parameters == 1 { "" } else { "s" };
+                let were = if arguments == 1 { "was" } else { "were" };
+                format!(
+                    "This function takes {parameters} argument{s} but {arguments} {were} given. It has type {actual}"
+                )
             },
             TypeErrorKind::FunctionBody => {
                 format!("The body of this function has type {actual} but it is expected to return {expected}")
