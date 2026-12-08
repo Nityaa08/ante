@@ -12,7 +12,7 @@ import Std.Bitwise.band, bitwise_u64
 export String, from_parts, append_string, clone_string, drop_string, is_valid_utf8, is_valid_utf8_bytes, eq_string, cmp_string, reverse, split, split_str, lines, substr, string_of,
     join, bytes, chars, starts_with, ends_with, contains, trim_start, trim_end, trim,
     parse_i8, parse_i16, parse_i32, parse_i64, parse_isz, parse_u8, parse_u16, parse_u32, parse_u64, parse_usz, parse_f64,
-    parse_signed_int, parse_unsigned_int,
+    parse_signed_int, parse_unsigned_int, hex, octal, binary, to_base,
     try_cast_string_i8, try_cast_string_i16, try_cast_string_i32, try_cast_string_i64, try_cast_string_isz, try_cast_string_u8, try_cast_string_u16, try_cast_string_u32, try_cast_string_u64, try_cast_string_f64, try_cast_string_usz,
     from_c_string, to_ascii_lowercase, to_ascii_uppercase
 
@@ -258,6 +258,43 @@ trim_end (s: String): String =
 /// Return a substring with both leading and trailing ASCII whitespace removed.
 trim (s: String): String =
     trim_start s |> trim_end
+
+/// Format `x` in hexadecimal using lowercase digits, without a `0x` prefix.
+/// `hex 255 == "ff"`
+hex (x: U64): String = format_in_base x 16
+
+/// Format `x` in octal, without a `0o` prefix. `octal 8 == "10"`
+octal (x: U64): String = format_in_base x 8
+
+/// Format `x` in binary, without a `0b` prefix. `binary 10 == "1010"`
+binary (x: U64): String = format_in_base x 2
+
+/// Format `x` in `base` using the digits 0-9 and then lowercase a-z.
+/// Fails if `base` is not between 2 and 36. `to_base 35 36 == "z"`
+to_base (x: U64) (base: U64): String can Fail =
+    fail_if (base < 2 or base > 36)
+    format_in_base x base
+
+/// `base` must be between 2 and 36
+format_in_base (var x: U64) (base: U64): String =
+    len = digit_count x base
+    buf: Ptr Char = malloc (Usz len)
+    var pos = Usz len
+    while
+        pos -= 1
+        digit = x % base
+        code = if digit < 10 then digit + U64 '0' else digit - 10 + U64 'a'
+        array_insert buf pos (Char code)
+        x /= base
+        x > 0
+    do ()
+    from_parts buf len
+
+/// The number of digits needed to write `x` in `base`
+digit_count (x: U64) (base: U64): U32 =
+    loop x (count = 1) ->
+        if x < base then count
+        else recur (x / base) (count + 1)
 
 parse_i8 (s: String): I8 can Fail =
     parse_signed_int s
